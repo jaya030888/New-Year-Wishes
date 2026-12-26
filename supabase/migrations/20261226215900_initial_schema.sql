@@ -624,18 +624,18 @@ begin
     auth.uid()::text,
     split_part(coalesce(request_headers ->> 'x-forwarded-for', request_headers ->> 'cf-connecting-ip', 'unknown-client'), ',', 1)
   );
-  insert into public.rate_limit_buckets (key, window_started_at, request_count)
+  insert into public.rate_limit_buckets as bucket (key, window_started_at, request_count)
   values (encode(extensions.digest(rate_identity, 'sha256'), 'hex'), now(), 1)
   on conflict (key) do update
     set request_count = case
-      when public.rate_limit_buckets.window_started_at < now() - interval '5 minutes' then 1
-      else public.rate_limit_buckets.request_count + 1
+      when bucket.window_started_at < now() - interval '5 minutes' then 1
+      else bucket.request_count + 1
     end,
     window_started_at = case
-      when public.rate_limit_buckets.window_started_at < now() - interval '5 minutes' then now()
-      else public.rate_limit_buckets.window_started_at
+      when bucket.window_started_at < now() - interval '5 minutes' then now()
+      else bucket.window_started_at
     end
-  returning request_count into v_request_count;
+  returning bucket.request_count into v_request_count;
   if v_request_count > 8 then raise exception 'Letter submission rate limit exceeded.'; end if;
   if random() < 0.05 then
     delete from public.rate_limit_buckets where window_started_at < now() - interval '1 day';
