@@ -38,7 +38,7 @@ jobs:
     needs: verify
     runs-on: ubuntu-latest
     environment:
-      name: New year wishes
+      name: supabase-production
     concurrency:
       group: supabase-production-migrations
       cancel-in-progress: false
@@ -47,6 +47,14 @@ jobs:
       - uses: supabase/setup-cli@v3
         with:
           version: 3.8.0
+      - name: Validate the production project configuration
+        env:
+          SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+        run: |
+          if [ -z "$SUPABASE_PROJECT_REF" ]; then
+            echo "::error::Set SUPABASE_PROJECT_REF as a variable in the supabase-production environment."
+            exit 1
+          fi
       - name: Link the production project
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
