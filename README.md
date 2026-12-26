@@ -36,7 +36,7 @@ Open `http://localhost:3000`.
 
 | Variable | Required? | Purpose / where to get it |
 | --- | --- | --- |
-| `NEXT_PUBLIC_APP_URL` | Yes for deployed redirects | The app's origin. Use `http://localhost:3000` locally and your HTTPS deployment URL in production. |
+| `NEXT_PUBLIC_APP_URL` | Yes for deployed share links | The canonical app origin. Local `.env.local`: `http://localhost:3000`. Vercel Production: `https://new-year-wishes-ten.vercel.app` (see `.env.production.example`). |
 | `NEXT_PUBLIC_SUPABASE_URL` | Yes | Supabase Dashboard → Project Settings → API → Project URL. This is public endpoint configuration, not a credential. |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Yes | Supabase Dashboard → Project Settings → API Keys → publishable key (`sb_publishable_…`). It is intentionally available to the browser and must be protected by RLS. |
 | `SUPABASE_SECRET_KEY` | Required for private media upload/verification | Supabase Dashboard → Project Settings → API Keys → secret key (`sb_secret_…`). Server only; never use a `NEXT_PUBLIC_` prefix, commit it, or send it to a client. |
@@ -62,7 +62,8 @@ Do not share `.env.local` or paste secret values into source files, browser code
 ## Deployment
 
 1. Create/configure a Supabase project and run `supabase-schema.sql`.
-2. Add the environment variables to the deployment provider's **server and build environment**. Only the `NEXT_PUBLIC_*` variables are intentionally public.
+2. In Vercel → Project Settings → Environment Variables, set `NEXT_PUBLIC_APP_URL=https://new-year-wishes-ten.vercel.app` for **Production**, then redeploy. `.env.production.example` records the exact production value. The code has a production-domain fallback and a localhost-only development fallback.
+3. Add the remaining environment variables to Vercel's **server and build environment**. Only the `NEXT_PUBLIC_*` variables are intentionally public.
 3. Set the Supabase Auth Site URL and allowed redirects to the production app URL.
 4. Deploy with the provider's Next.js preset (for example, Vercel). Use `npm run build` as the production build check.
 5. Test signup/confirmation, sign-in/out, guest letter send, authenticated media upload, recipient visibility, scheduled unlocks and cross-account denial using separate test accounts before inviting real users.

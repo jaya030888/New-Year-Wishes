@@ -5,6 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { ArrowLeft, Check, ImagePlus, Mic, Music2, Send, Video } from "lucide-react";
 import { createSupabaseBrowserClient } from "@/lib/supabase";
+import { getAppUrl } from "@/lib/app-url";
 
 const templates=["Thank You for This Year","My Favourite Memory","Things I Never Said","I'm Sorry","Our Little Moments","To More Memories","An Honest Letter","Just Because","Friendship's Greatest Hits","A Promise for 2027","Future Self","Blank Custom"];
 type Attachment = { file: File; kind: "photo" | "audio" | "video" };
@@ -203,7 +204,7 @@ function WriteContent(){
         <h1 className="serif" style={{fontSize:"clamp(2.6rem,7vw,4.6rem)",lineHeight:1.05,fontWeight:500,margin:"14px 0 18px"}}>{success==="scheduled"?"Your letter is sealed for later.":"Your letter has found its way to someone special."}</h1>
         <p style={{color:"#777269",lineHeight:1.7,margin:"0 auto 30px",maxWidth:500}}>{senderHasLetterBox?"Your own little letter box is ready when you are.":"Want a little letter box of your own?"}</p>
         <p style={{color:"#777269",lineHeight:1.7,margin:"0 auto 28px",maxWidth:500}}>{senderHasLetterBox?"Share your personal link and let the people who matter leave you something worth keeping.":"Create your own personal letter box and let the people who matter leave you something worth keeping."}</p>
-        <Link href={senderHasLetterBox?"/dashboard":"/signup?next=%2Fdashboard"} className="btn btn-primary" style={{display:"inline-flex",justifyContent:"center",minWidth:"min(100%,280px)"}}>{senderHasLetterBox?"Open My Letter Box":"Create My Letter Box"}</Link>
+        <Link href={senderHasLetterBox?getAppUrl("/dashboard"):getAppUrl("/signup?next=%2Fdashboard")} className="btn btn-primary" style={{display:"inline-flex",justifyContent:"center",minWidth:"min(100%,280px)"}}>{senderHasLetterBox?"Open My Letter Box":"Create My Letter Box"}</Link>
         <p style={{fontSize:".8rem",color:"#777269",margin:"18px 0 0"}}>Share your link. Collect your memories. Keep your letters forever.</p>
         {!senderHasLetterBox&&<p style={{fontSize:".84rem",margin:"22px 0 0"}}>Already have a letter box? <Link href="/login" style={{color:"#702D3A",fontWeight:800}}>Sign in</Link></p>}
       </section>

@@ -52,6 +52,12 @@ The personal letter-box flow stays on the existing path: the browser posts to th
 
 Do not copy secrets between Vercel and Render just because similarly named values exist locally. Assign each secret to the service whose source consumes it. The external Render repository/configuration is needed to verify its required variables.
 
+## Canonical production links
+
+`src/lib/app-url.ts` is the shared URL builder for absolute links that leave the current page. It reads `NEXT_PUBLIC_APP_URL`; production defaults to `https://new-year-wishes-ten.vercel.app` if the setting is absent, while development defaults to `http://localhost:3000`. Letter-box usernames are URL-encoded before being appended to the base. Dashboard Copy Link, native Share, its invitation message, the settings preview and the post-letter signup/dashboard action use this builder. The app has no email-sending or QR-code generation feature in this repository, so there are no email or QR links to update here. Set the Vercel **Production** environment variable to the exact production URL and redeploy; `.env.production.example` records that value. `.env.example` remains local-only.
+
+The deployed domain could not be reached from the current environment during this change, and the browser automation session rejected the tab as outside its session. Live Copy Link, native sharing and cross-device opening therefore remain unverified. A production-domain default protects generated URLs in a production build, but it does not replace setting the Vercel Production environment variable.
+
 ## Integration and CORS findings
 
 - **Frontend to Render:** no request is made by the checked-in frontend. `NEXT_PUBLIC_API_URL` is unused, so setting it alone has no effect.

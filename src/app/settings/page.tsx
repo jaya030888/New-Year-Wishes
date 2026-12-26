@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { createSupabaseBrowserClient } from "@/lib/supabase";
+import { getLetterBoxUrl } from "@/lib/app-url";
 
 export default function SettingsPage(){
   const router=useRouter();
@@ -43,7 +44,7 @@ export default function SettingsPage(){
           <div className="field"><label htmlFor="bio">Short bio</label><textarea id="bio" value={profile.bio} onChange={e=>setProfile({...profile,bio:e.target.value})} maxLength={300} style={{minHeight:90}} disabled={loading}/></div>
           <label style={{display:"flex",alignItems:"center",gap:10,margin:"18px 0",fontSize:".87rem"}}><input type="checkbox" checked={profile.accepting_letters} onChange={e=>setProfile({...profile,accepting_letters:e.target.checked})}/>Accept letters on my invitation page</label>
           <button className="btn btn-primary" disabled={saving||loading}>{saving?"Saving…":"Save profile"}</button>
-          {profile.username&&<p style={{fontSize:".82rem",color:"#777269",marginTop:14}}>Invitation page: <Link href={`/${profile.username}`} style={{color:"#702D3A"}}>/{profile.username}</Link></p>}
+          {profile.username&&<p style={{fontSize:".82rem",color:"#777269",marginTop:14}}>Invitation page: <Link href={getLetterBoxUrl(profile.username)} style={{color:"#702D3A"}}>{getLetterBoxUrl(profile.username)}</Link></p>}
         </form>
         <section style={{background:"white",border:"1px solid rgba(23,36,58,.08)",padding:28}}>
           <h2 className="serif" style={{fontSize:"1.5rem"}}>Privacy</h2><p style={{color:"#777269",lineHeight:1.7}}>Letters and media remain private to their sender and recipient. Scheduled letters stay locked until the database clock reaches their unlock date. Sign out on shared devices.</p><button className="btn btn-outline" onClick={signOut}>Sign out</button>

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Archive, Bell, BookOpen, Clock3, Copy, ExternalLink, Grid2X2, LoaderCircle, Mail, LogOut, Share2, Settings, User } from "lucide-react";
 import { createSupabaseBrowserClient } from "@/lib/supabase";
+import { getLetterBoxUrl } from "@/lib/app-url";
 
 type Letter = {
   id: string;
@@ -33,7 +34,6 @@ export default function DashboardPage(){
   const [error,setError]=useState("");
   const [loading,setLoading]=useState(true);
   const [view,setView]=useState<LetterView>("all");
-  const [origin,setOrigin]=useState("");
   const [shareNotice,setShareNotice]=useState("");
   const [sharing,setSharing]=useState(false);
 
@@ -41,7 +41,6 @@ export default function DashboardPage(){
     let alive=true;
     async function load(){
       try{
-        setOrigin(window.location.origin);
         const requestedView=new URLSearchParams(window.location.search).get("view");
         const initialView:LetterView=requestedView==="received"||requestedView==="sent"?requestedView:"all";
         setView(initialView);
@@ -76,7 +75,7 @@ export default function DashboardPage(){
   }
 
   const displayName=profile?.display_name?.split(" ")[0]||"there";
-  const letterBoxLink=profile?.username&&origin?`${origin}/${profile.username}`:"";
+  const letterBoxLink=profile?.username?getLetterBoxUrl(profile.username):"";
   const invitationMessage=letterBoxLink?`Hey! I've created a little letter box for myself. I'd love for you to leave me a letter, a memory, or something you've always wanted to say. Write to me here: ${letterBoxLink}`:"";
 
   async function copyText(value:string){

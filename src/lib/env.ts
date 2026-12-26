@@ -3,12 +3,16 @@ const optionalString = (name: string): string | undefined => {
   return value || undefined;
 };
 
+const PRODUCTION_APP_URL = "https://new-year-wishes-ten.vercel.app";
+
 export function getPublicEnv() {
   const url = optionalString("NEXT_PUBLIC_SUPABASE_URL");
   const publishableKey =
     optionalString("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY") ??
     optionalString("NEXT_PUBLIC_SUPABASE_ANON_KEY");
-  const appUrl = optionalString("NEXT_PUBLIC_APP_URL") ?? "http://localhost:3000";
+  // Keep this as a direct property access so Next.js can inline it into client bundles.
+  const appUrl = process.env.NEXT_PUBLIC_APP_URL?.trim() ||
+    (process.env.NODE_ENV === "production" ? PRODUCTION_APP_URL : "http://localhost:3000");
 
   if (url && !URL.canParse(url)) {
     throw new Error("NEXT_PUBLIC_SUPABASE_URL must be a valid URL.");
