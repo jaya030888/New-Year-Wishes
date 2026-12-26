@@ -23,9 +23,14 @@ create table if not exists public.letters (
   stationery jsonb not null default '{}',
   experience jsonb not null default '{}',
   is_anonymous boolean not null default false,
+  guest_media_token_hash text,
+  guest_media_expires_at timestamptz,
   unlock_at timestamptz,
   created_at timestamptz not null default now()
 );
+
+alter table public.letters add column if not exists guest_media_token_hash text;
+alter table public.letters add column if not exists guest_media_expires_at timestamptz;
 
 create table if not exists public.letter_media (
   id uuid primary key default gen_random_uuid(),
@@ -66,6 +71,17 @@ create table if not exists public.secret_pages (
   letter_id uuid not null references public.letters(id) on delete cascade,
   body text not null
 );
+
+do $$
+begin
+  if not exists (
+    select 1 from pg_constraint
+    where conname = 'secret_pages_letter_id_key'
+      and conrelid = 'public.secret_pages'::regclass
+  ) then
+    alter table public.secret_pages add constraint secret_pages_letter_id_key unique (letter_id);
+  end if;
+end $$;
 
 create table if not exists public.letter_replies (
   id uuid primary key default gen_random_uuid(),
@@ -321,7 +337,8 @@ drop policy if exists letter_media_participant_read on public.letter_media;
 create policy letter_media_participant_read on public.letter_media for select to authenticated
   using (exists (select 1 from public.letters l where l.id = letter_id and
     (l.sender_id = auth.uid() or (l.recipient_id = auth.uid() and
-      l.status in ('sent', 'scheduled') and (l.unlock_at is null or l.unlock_at <= now())))));
+      l.status in ('sent', 'scheduled') and (l.unlock_at is null or l.unlock_at <= now())
+      and public.is_letter_open(l.id)))));
 drop policy if exists letter_media_sender_insert on public.letter_media;
 create policy letter_media_sender_insert on public.letter_media for insert to authenticated
   with check (exists (select 1 from public.letters l where l.id = letter_id and l.sender_id = auth.uid()));
@@ -332,7 +349,8 @@ drop policy if exists letter_photos_participant_read on public.letter_photos;
 create policy letter_photos_participant_read on public.letter_photos for select to authenticated
   using (exists (select 1 from public.letters l where l.id = letter_id and
     (l.sender_id = auth.uid() or (l.recipient_id = auth.uid() and
-      l.status in ('sent', 'scheduled') and (l.unlock_at is null or l.unlock_at <= now())))));
+      l.status in ('sent', 'scheduled') and (l.unlock_at is null or l.unlock_at <= now())
+      and public.is_letter_open(l.id)))));
 drop policy if exists letter_photos_sender_insert on public.letter_photos;
 create policy letter_photos_sender_insert on public.letter_photos for insert to authenticated
   with check (exists (select 1 from public.letters l where l.id = letter_id and l.sender_id = auth.uid()));
@@ -343,7 +361,7 @@ drop policy if exists letter_songs_participant_read on public.letter_songs;
 create policy letter_songs_participant_read on public.letter_songs for select to authenticated
   using (exists (select 1 from public.letters l where l.id = letter_id and
     (l.sender_id = auth.uid() or (l.recipient_id = auth.uid() and l.status = 'sent'
-      and (l.unlock_at is null or l.unlock_at <= now())))));
+      and (l.unlock_at is null or l.unlock_at <= now()) and public.is_letter_open(l.id)))));
 drop policy if exists letter_songs_sender_insert on public.letter_songs;
 create policy letter_songs_sender_insert on public.letter_songs for insert to authenticated
   with check (exists (select 1 from public.letters l where l.id = letter_id and l.sender_id = auth.uid()));
@@ -364,7 +382,8 @@ drop policy if exists secret_pages_participant_read on public.secret_pages;
 create policy secret_pages_participant_read on public.secret_pages for select to authenticated
   using (exists (select 1 from public.letters l where l.id = letter_id and
     (l.sender_id = auth.uid() or (l.recipient_id = auth.uid() and
-      l.status in ('sent', 'scheduled') and (l.unlock_at is null or l.unlock_at <= now())))));
+      l.status in ('sent', 'scheduled') and (l.unlock_at is null or l.unlock_at <= now())
+      and public.is_letter_open(l.id)))));
 
 drop policy if exists replies_participant_read on public.letter_replies;
 create policy replies_participant_read on public.letter_replies for select to authenticated
@@ -498,12 +517,13 @@ begin
   ));
   base_username := left(coalesce(nullif(base_username, ''), 'friend'), 18);
   candidate := base_username;
-  while exists (select 1 from public.profiles p where p.username = candidate) loop
+  loop
+    insert into public.profiles (id, username, display_name)
+    values (new.id, candidate, coalesce(new.raw_user_meta_data ->> 'display_name', split_part(coalesce(new.email, ''), '@', 1)))
+    on conflict (username) do nothing;
+    exit when found;
     candidate := left(base_username, 17) || '_' || substr(replace(gen_random_uuid()::text, '-', ''), 1, 6);
   end loop;
-
-  insert into public.profiles (id, username, display_name)
-  values (new.id, candidate, coalesce(new.raw_user_meta_data ->> 'display_name', split_part(coalesce(new.email, ''), '@', 1)));
   return new;
 end;
 $$;
@@ -512,11 +532,26 @@ drop trigger if exists on_auth_user_created_profile on auth.users;
 create trigger on_auth_user_created_profile
   after insert on auth.users for each row execute function public.create_profile_for_new_user();
 
+create or replace function public.keep_profile_username_permanent()
+returns trigger language plpgsql set search_path = public, pg_temp as $$
+begin
+  if new.username is distinct from old.username then
+    raise exception 'A personal letter-box username is permanent.' using errcode = 'check_violation';
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists profiles_username_is_permanent on public.profiles;
+create trigger profiles_username_is_permanent
+  before update of username on public.profiles
+  for each row execute function public.keep_profile_username_permanent();
+
 revoke insert on public.letters from anon, authenticated;
 
 drop function if exists public.submit_letter(text,text,text,text,text,text,jsonb,boolean,text,timestamptz,text);
 drop function if exists public.submit_letter(text,text,text,text,text,text,jsonb,boolean,text,timestamptz);
 drop function if exists public.submit_letter(text,text,text,text,text,text,jsonb,boolean,text,timestamptz,text);
+drop function if exists public.submit_letter(text,text,text,text,text,text,jsonb,boolean,text,timestamptz,text,text,text,text,text);
 create or replace function public.submit_letter(
   p_recipient_username text,
   p_title text,
@@ -528,7 +563,11 @@ create or replace function public.submit_letter(
   p_is_anonymous boolean default false,
   p_sender_name text default null,
   p_unlock_at timestamptz default null,
-  p_recipient_trigger text default null
+  p_recipient_trigger text default null,
+  p_guest_media_token text default null,
+  p_song_url text default null,
+  p_song_note text default null,
+  p_secret_page text default null
 )
 returns uuid
 language plpgsql
@@ -550,6 +589,21 @@ begin
   end if;
   if octet_length(coalesce(p_stationery, '{}'::jsonb)::text) > 2000 then
     raise exception 'Stationery settings are too large.';
+  end if;
+  if p_guest_media_token is not null and (auth.uid() is not null or p_guest_media_token !~ '^[0-9a-f]{64}$') then
+    raise exception 'Invalid guest media authorization.';
+  end if;
+  if length(coalesce(p_secret_page, '')) > 5000 then
+    raise exception 'The hidden message is too long.';
+  end if;
+  if p_song_url is not null and (
+    length(p_song_url) > 2048 or
+    p_song_url !~* '^https://([a-z0-9-]+\.)*(spotify\.com|youtube\.com|youtu\.be)(/|$)'
+  ) then
+    raise exception 'Only valid Spotify and YouTube links are accepted.';
+  end if;
+  if length(coalesce(p_song_note, '')) > 500 then
+    raise exception 'The song note is too long.';
   end if;
   if p_recipient_trigger is not null and p_recipient_trigger not in (
     'Open when you''re sad', 'Open when you miss me', 'Open when you need motivation',
@@ -589,7 +643,7 @@ begin
 
   insert into public.letters (
     recipient_id, sender_id, template_id, title, body, ps, signature,
-    stationery, is_anonymous, sender_name, status, unlock_at, sent_at
+    stationery, is_anonymous, sender_name, status, unlock_at, sent_at, guest_media_token_hash, guest_media_expires_at
   ) values (
     recipient.id, auth.uid(), p_template_id, nullif(p_title, ''), p_body,
     nullif(p_ps, ''), nullif(p_signature, ''), coalesce(p_stationery, '{}'::jsonb),
@@ -599,7 +653,11 @@ begin
     end,
     case when p_unlock_at is not null and p_unlock_at > now() then 'scheduled' else 'sent' end,
     p_unlock_at,
-    case when p_unlock_at is null or p_unlock_at <= now() then now() else null end
+    case when p_unlock_at is null or p_unlock_at <= now() then now() else null end,
+    case when auth.uid() is null and p_guest_media_token is not null
+      then encode(digest(p_guest_media_token, 'sha256'), 'hex') else null end,
+    case when auth.uid() is null and p_guest_media_token is not null
+      then now() + interval '24 hours' else null end
   ) returning id into new_letter_id;
 
   if p_recipient_trigger is not null then
@@ -607,12 +665,27 @@ begin
     values (new_letter_id, p_recipient_trigger, p_recipient_trigger, p_unlock_at);
   end if;
 
+  if p_song_url is not null then
+    insert into public.letter_songs(letter_id, platform, url, note)
+    values (
+      new_letter_id,
+      case when p_song_url ~* '^https://([^/]*\.)?spotify\.com/' then 'spotify' else 'youtube' end,
+      p_song_url,
+      nullif(p_song_note, '')
+    );
+  end if;
+
+  if nullif(p_secret_page, '') is not null then
+    insert into public.secret_pages(letter_id, body)
+    values (new_letter_id, p_secret_page);
+  end if;
+
   return new_letter_id;
 end;
 $$;
 
-revoke all on function public.submit_letter(text,text,text,text,text,text,jsonb,boolean,text,timestamptz,text) from public;
-grant execute on function public.submit_letter(text,text,text,text,text,text,jsonb,boolean,text,timestamptz,text) to anon, authenticated;
+revoke all on function public.submit_letter(text,text,text,text,text,text,jsonb,boolean,text,timestamptz,text,text,text,text,text) from public;
+grant execute on function public.submit_letter(text,text,text,text,text,text,jsonb,boolean,text,timestamptz,text,text,text,text,text) to anon, authenticated;
 
 create or replace function public.open_when_letter(p_letter_id uuid)
 returns boolean
@@ -662,7 +735,8 @@ $$;
 revoke all on function public.get_open_when_state(uuid) from public;
 grant execute on function public.get_open_when_state(uuid) to authenticated;
 
-create or replace function public.check_media_upload_rate()
+drop function if exists public.check_media_upload_rate();
+create or replace function public.check_media_upload_rate(p_guest_identity text default null)
 returns boolean
 language plpgsql
 security definer
@@ -672,8 +746,13 @@ declare
   request_count integer;
   rate_key text;
 begin
-  if auth.uid() is null then raise exception 'Authentication is required for media uploads.'; end if;
-  rate_key := 'media:' || auth.uid()::text;
+  if auth.uid() is not null then
+    rate_key := 'media:' || auth.uid()::text;
+  elsif auth.role() = 'service_role' and p_guest_identity ~ '^[0-9a-f]{64}$' then
+    rate_key := 'media:guest:' || p_guest_identity;
+  else
+    raise exception 'Authentication is required for media uploads.';
+  end if;
   insert into public.rate_limit_buckets (key, window_started_at, request_count)
   values (rate_key, now(), 1)
   on conflict (key) do update
@@ -690,8 +769,8 @@ begin
   return true;
 end;
 $$;
-revoke all on function public.check_media_upload_rate() from public;
-grant execute on function public.check_media_upload_rate() to authenticated;
+revoke all on function public.check_media_upload_rate(text) from public;
+grant execute on function public.check_media_upload_rate(text) to authenticated, service_role;
 
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values ('letter-media', 'letter-media', false, 52428800,
@@ -705,7 +784,8 @@ create policy letter_media_storage_read on storage.objects for select to authent
   using (bucket_id = 'letter-media' and exists (
     select 1 from public.letters l where l.id::text = (storage.foldername(name))[1]
       and (l.sender_id = auth.uid() or (l.recipient_id = auth.uid() and
-        l.status in ('sent', 'scheduled') and (l.unlock_at is null or l.unlock_at <= now()))
+        l.status in ('sent', 'scheduled') and (l.unlock_at is null or l.unlock_at <= now())
+        and public.is_letter_open(l.id))
       )
   ));
 drop policy if exists letter_media_storage_insert on storage.objects;

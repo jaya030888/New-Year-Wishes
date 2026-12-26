@@ -7,7 +7,7 @@ import { Suspense, useEffect, useState } from "react";
 import { ArrowLeft, Heart, LoaderCircle, Send } from "lucide-react";
 
 type MediaItem={id:string;kind:string;caption:string|null;signedUrl:string|null};
-type Letter={id:string;title:string|null;body:string;ps:string|null;signature:string|null;sender_id:string|null;sender_name:string|null;is_anonymous?:boolean;created_at:string;stationery:Record<string,string>;letter_media?:MediaItem[];letter_photos?:{id:string;storage_path:string;caption:string|null;story:string|null;position:number}[];letter_songs?:{id:string;platform:string;url:string;note:string|null}[]};
+type Letter={id:string;title:string|null;body:string;ps:string|null;signature:string|null;sender_id:string|null;sender_name:string|null;is_anonymous?:boolean;created_at:string;stationery:Record<string,string>;letter_media?:MediaItem[];letter_photos?:{id:string;storage_path:string;caption:string|null;story:string|null;position:number}[];letter_songs?:{id:string;platform:string;url:string;note:string|null}[];secret_pages?:{body:string}[]};
 type Reply={id:string;body:string;created_at:string;author_id:string};
 type LockState={locked:boolean;prompt:string|null;unlockAt:string|null};
 
@@ -19,6 +19,7 @@ function LetterContent(){
   const [replies,setReplies]=useState<Reply[]>([]);
   const [reply,setReply]=useState("");
   const [reaction,setReaction]=useState(false);
+  const [revealSecret,setRevealSecret]=useState(false);
   const [canEdit,setCanEdit]=useState(false);
   const [editing,setEditing]=useState(false);
   const [editTitle,setEditTitle]=useState("");
@@ -149,6 +150,10 @@ function LetterContent(){
         </form>}
         <div className="serif" style={{fontSize:"clamp(1.05rem,2vw,1.25rem)",lineHeight:2,whiteSpace:"pre-wrap"}}>{letter.body}</div>
         {letter.ps&&<p className="serif" style={{fontSize:"1.1rem",lineHeight:1.8,marginTop:28,fontStyle:"italic"}}>P.S. {letter.ps}</p>}
+        {letter.secret_pages?.[0]?.body&&<section style={{marginTop:28,padding:18,border:"1px dashed #C5A46D",background:"#FBF8F1"}}>
+          <div className="eyebrow" style={{color:"#702D3A"}}>A hidden final message</div>
+          {revealSecret?<p className="serif" style={{whiteSpace:"pre-wrap",lineHeight:1.8,marginBottom:0}}>{letter.secret_pages[0].body}</p>:<button className="btn btn-outline" style={{marginTop:12}} onClick={()=>setRevealSecret(true)}>Unfold the final message</button>}
+        </section>}
         {media.length>0&&<section aria-label="Letter keepsakes" style={{display:"grid",gap:14,marginTop:36}}>
           {media.map(item=>item.signedUrl?item.kind==="photo"?<figure key={item.id}><Image src={item.signedUrl} alt={item.caption||"A letter keepsake"} width={1200} height={900} unoptimized style={{maxWidth:"100%",height:"auto"}}/>{item.caption&&<figcaption>{item.caption}</figcaption>}</figure>:item.kind==="video"?<video key={item.id} controls preload="metadata" src={item.signedUrl} style={{width:"100%"}}/>:<audio key={item.id} controls preload="metadata" src={item.signedUrl} style={{width:"100%"}}/>:null)}
         </section>}

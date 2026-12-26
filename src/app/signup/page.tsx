@@ -17,9 +17,15 @@ export default function SignupPage() {
     const form = new FormData(e.currentTarget);
     const email = String(form.get("email"));
     const password = String(form.get("password"));
-    const username = String(form.get("username")).trim().toLowerCase();
+    const displayName = String(form.get("name")).trim();
+    const enteredUsername = String(form.get("username") ?? "").trim().toLowerCase();
+    const username = enteredUsername || displayName
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "_")
+      .replace(/^_+|_+$/g, "")
+      .slice(0, 24);
     if (!/^[a-z0-9_]{3,24}$/.test(username)) {
-      setError("Choose a username with 3–24 lowercase letters, numbers or underscores.");
+      setError("Add a username with 3–24 letters, numbers or underscores, or use a display name that creates one.");
       return;
     }
     const supabase = createSupabaseBrowserClient();
@@ -29,7 +35,7 @@ export default function SignupPage() {
     }
     setLoading(true);
     try{
-      const {data,error} = await supabase.auth.signUp({email,password,options:{data:{display_name:String(form.get("name")).trim(),username}}});
+      const {data,error} = await supabase.auth.signUp({email,password,options:{data:{display_name:displayName,username}}});
       if (error) setError(error.message);
       else if (data.session) router.replace("/dashboard");
       else setNotice("Check your email to confirm your account. Your collection will be ready after confirmation.");
@@ -54,7 +60,7 @@ export default function SignupPage() {
           {error && <div className="notice">{error}</div>}
           {notice && <div className="notice">{notice}</div>}
           <div className="field"><label htmlFor="name">Display name</label><input id="name" name="name" required placeholder="Your name"/></div>
-          <div className="field"><label htmlFor="username">Your unique username</label><input id="username" name="username" required minLength={3} maxLength={24} pattern="[a-z0-9_]+" autoCapitalize="none" placeholder="your_name"/><small style={{color:"#777269"}}>Your invitation page will be /your_name</small></div>
+          <div className="field"><label htmlFor="username">Your unique username</label><input id="username" name="username" maxLength={24} pattern="[a-z0-9_]+" autoCapitalize="none" placeholder="Leave blank to use your display name"/><small style={{color:"#777269"}}>Leave blank and we’ll make your invitation address from your display name.</small></div>
           <div className="field"><label htmlFor="email">Email address</label><input id="email" name="email" type="email" required placeholder="you@example.com"/></div>
           <div className="field"><label htmlFor="password">Password</label><input id="password" name="password" type="password" required minLength={8} placeholder="At least 8 characters"/></div>
           <button className="btn btn-primary" style={{width:"100%"}} disabled={loading}>{loading?"Creating collection…":"Create My Collection"}</button>

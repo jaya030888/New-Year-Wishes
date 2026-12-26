@@ -9,7 +9,7 @@ export async function GET(
     const { id } = await params;
     const supabase = await createSupabaseServerClient();
     const { data, error } = await supabase.from("letters")
-      .select("id, recipient_id, sender_id, sender_name, title, body, ps, signature, template_id, stationery, status, unlock_at, created_at, sent_at, letter_media(id, kind, storage_path, external_url, caption), letter_photos(id, storage_path, caption, story, position), letter_songs(id, platform, url, note)")
+      .select("id, recipient_id, sender_id, sender_name, title, body, ps, signature, template_id, stationery, status, unlock_at, created_at, sent_at, letter_media(id, kind, storage_path, external_url, caption), letter_photos(id, storage_path, caption, story, position), letter_songs(id, platform, url, note), secret_pages(body)")
       .eq("id", id)
       .maybeSingle();
     if (error) throw error;

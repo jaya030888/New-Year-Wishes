@@ -39,7 +39,7 @@ export default function SettingsPage(){
         <form onSubmit={save} style={{background:"white",border:"1px solid rgba(23,36,58,.08)",padding:28,marginBottom:16}}>
           <h2 className="serif" style={{fontSize:"1.5rem"}}>Profile</h2>
           <div className="field"><label htmlFor="display-name">Display name</label><input id="display-name" value={profile.display_name} onChange={e=>setProfile({...profile,display_name:e.target.value})} maxLength={100} disabled={loading}/></div>
-          <div className="field"><label htmlFor="username">Username</label><input id="username" value={profile.username} onChange={e=>setProfile({...profile,username:e.target.value.toLowerCase()})} minLength={3} maxLength={24} pattern="[a-z0-9_]+" disabled={loading}/></div>
+          <div className="field"><label htmlFor="username">Personal letter-box address</label><input id="username" value={profile.username} readOnly disabled={loading}/><small style={{color:"#777269"}}>This shareable address is permanent.</small></div>
           <div className="field"><label htmlFor="bio">Short bio</label><textarea id="bio" value={profile.bio} onChange={e=>setProfile({...profile,bio:e.target.value})} maxLength={300} style={{minHeight:90}} disabled={loading}/></div>
           <label style={{display:"flex",alignItems:"center",gap:10,margin:"18px 0",fontSize:".87rem"}}><input type="checkbox" checked={profile.accepting_letters} onChange={e=>setProfile({...profile,accepting_letters:e.target.checked})}/>Accept letters on my invitation page</label>
           <button className="btn btn-primary" disabled={saving||loading}>{saving?"Saving…":"Save profile"}</button>

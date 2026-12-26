@@ -2,6 +2,16 @@
 
 A private, editorial letter and memory collection built with Next.js, TypeScript, Tailwind and Supabase.
 
+## Architecture
+
+See [docs/architecture.md](docs/architecture.md) for the verified frontend, Next.js API and Supabase flow, plus the current integration status of the separately deployed Render service. The Render backend source is not included in this repository.
+
+## Personal letter boxes
+
+Each registered account receives a unique public address from the Supabase signup trigger. Visitors can send letters without an account; the recipient's inbox remains private to authenticated participants. The existing composer supports templates, stationery, open-when/date locks, songs, hidden final messages, and private photo/audio/video keepsakes. Guest media uses a short-lived, letter-scoped upload capability and the private Supabase Storage bucket.
+
+Apply the updated `supabase-schema.sql` in the Supabase SQL Editor before deploying these changes. It adds guest-media authorization fields, atomic song/hidden-message submission, upload rate-limit support, stricter locked-letter media policies, and permanent usernames. The signup trigger creates the profile and public address.
+
 ## Local setup
 
 1. Install Node.js 20.9 or later and npm.
