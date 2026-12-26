@@ -743,7 +743,7 @@ security definer
 set search_path = public, pg_temp
 as $$
 declare
-  request_count integer;
+  v_rate_limit_count integer;
   rate_key text;
 begin
   if auth.uid() is not null then
@@ -753,19 +753,19 @@ begin
   else
     raise exception 'Authentication is required for media uploads.';
   end if;
-  insert into public.rate_limit_buckets (key, window_started_at, request_count)
+  insert into public.rate_limit_buckets as bucket (key, window_started_at, request_count)
   values (rate_key, now(), 1)
   on conflict (key) do update
     set request_count = case
-      when public.rate_limit_buckets.window_started_at < now() - interval '1 hour' then 1
-      else public.rate_limit_buckets.request_count + 1
+      when bucket.window_started_at < now() - interval '1 hour' then 1
+      else bucket.request_count + 1
     end,
     window_started_at = case
-      when public.rate_limit_buckets.window_started_at < now() - interval '1 hour' then now()
-      else public.rate_limit_buckets.window_started_at
+      when bucket.window_started_at < now() - interval '1 hour' then now()
+      else bucket.window_started_at
     end
-  returning request_count into request_count;
-  if request_count > 12 then raise exception 'Media upload rate limit exceeded.'; end if;
+  returning bucket.request_count into v_rate_limit_count;
+  if v_rate_limit_count > 12 then raise exception 'Media upload rate limit exceeded.'; end if;
   return true;
 end;
 $$;
