@@ -1,0 +1,33 @@
+{
+  "project_id": "letters-from-2026",
+  "api": {
+    "enabled": true,
+    "schemas": ["public"],
+    "extra_search_path": ["public", "extensions"],
+    "max_rows": 1000
+  },
+  "db": {
+    "port": 54322,
+    "shadow_port": 54320,
+    "major_version": 15,
+    "migrations": {
+      "enabled": true,
+      "schema_paths": []
+    },
+    "seed": {
+      "enabled": false,
+      "sql_paths": []
+    }
+  },
+  "studio": {
+    "port": 54323
+  },
+  "storage": {
+    "file_size_limit": "50MiB"
+  },
+  "auth": {
+    "enabled": true,
+    "site_url": "http://127.0.0.1:3000",
+    "additional_redirect_urls": ["http://localhost:3000"]
+  }
+}

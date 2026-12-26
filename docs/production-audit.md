@@ -6,7 +6,7 @@
 
 ## Summary
 
-The repository contains a Next.js 16 application that talks to Supabase directly through its Route Handlers and browser/server Supabase clients. The user reports a separately deployed Render backend, but its source is not in this repository. The configured frontend API base variable is not referenced: the UI calls same-origin `/api/...` routes. No Gemini or Cloudinary integration is present in this source. The checked-in SQL is a proposed schema/migration script; its presence does not prove that it has been applied to the live Supabase project.
+The repository contains a Next.js 16 application that talks to Supabase directly through its Route Handlers and browser/server Supabase clients. The user reports a separately deployed Render backend, but its source is not in this repository. The configured frontend API base variable is not referenced: the UI calls same-origin `/api/...` routes. No Gemini or Cloudinary integration is present in this source. The checked-in migrations are repository code; their presence does not prove that they have been applied to the live Supabase project.
 
 The application is **not verified ready for production deployment**. Authentication, database policy behavior, uploads, cross-account isolation, and deployment settings require a real configured Supabase project and separate test accounts. Do not interpret untested areas as passing.
 
@@ -16,7 +16,7 @@ The application is **not verified ready for production deployment**. Authenticat
 | --- | --- | --- |
 | Environment variables | PARTIAL | Source reads Supabase URL and publishable key, and server-side media routes read Supabase secret/service-role credentials. `NEXT_PUBLIC_APP_URL` is used for app configuration. `NEXT_PUBLIC_API_URL`, Gemini, and Cloudinary values are not used by the app. `.env.local` contains names for integrations that are not implemented; values are intentionally not recorded. Deployment provider configuration was not accessible. |
 | Supabase connection | NOT TESTED | No live connection was made and no credentials were inspected or reported. |
-| Database schema | NOT TESTED | `supabase-schema.sql` was reviewed as repository code only. Actual tables, policies, indexes, storage configuration, and migration history in Supabase were not queried. |
+| Database schema | NOT TESTED | `supabase/migrations/` was reviewed as repository code only. Actual tables, policies, indexes, storage configuration, and migration history in Supabase were not queried. |
 | Authentication | NOT TESTED | Signup, login, logout, refresh persistence, and account isolation need live test accounts. Route code uses Supabase `getUser()` and the proxy protects selected pages; this is not an end-to-end test. |
 | Letter creation and delivery | NOT TESTED | Client and route code submit letters through the `submit_letter` RPC. Live persistence and recipient delivery were not exercised. |
 | Replies and reactions | NOT TESTED | Route/UI code exists, but live participant permissions and persistence were not tested. |
@@ -41,7 +41,7 @@ During the initial audit, no application code or live database was changed becau
 
 ## Required follow-up for a complete sign-off
 
-1. Confirm the intended production Supabase project and apply/reconcile the SQL using a reviewed migration/backup workflow.
+1. Confirm the intended production Supabase project and reconcile its schema/migration history using the reviewed workflow in `docs/database-migrations.md`.
 2. Provide access to the Vercel and Supabase configuration for read-only verification; configure only variables required by the selected architecture. Remove unused keys in the deployment settings after confirming no other deployment consumer needs them.
 3. Run the authentication, account-isolation, letter-unlock, upload, and feature checks with two test accounts in a non-production project.
 4. Perform responsive browser checks and a bounded load test against staging, then record measured results.

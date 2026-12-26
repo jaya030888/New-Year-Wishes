@@ -6,7 +6,9 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "db:migration:new": "supabase migration new",
+    "db:test": "supabase start && supabase db reset && supabase db lint"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",

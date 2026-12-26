@@ -10,16 +10,17 @@ See [docs/architecture.md](docs/architecture.md) for the verified frontend, Next
 
 Each registered account receives a unique public address from the Supabase signup trigger. Visitors can send letters without an account; the recipient's inbox remains private to authenticated participants. The existing composer supports templates, stationery, open-when/date locks, songs, hidden final messages, and private photo/audio/video keepsakes. Guest media uses a short-lived, letter-scoped upload capability and the private Supabase Storage bucket.
 
-Apply the updated `supabase-schema.sql` in the Supabase SQL Editor before deploying these changes. It adds guest-media authorization fields, atomic song/hidden-message submission, upload rate-limit support, stricter locked-letter media policies, and permanent usernames. The signup trigger creates the profile and public address.
+Database schema is versioned in [supabase/migrations/](supabase/migrations/). Create, test, review, and deploy migrations through the [database migration guide](docs/database-migrations.md); do not apply application schema changes manually in the Supabase Dashboard.
 
 ## Local setup
 
 1. Install Node.js 20.9 or later and npm.
-2. Copy `.env.example` to `.env.local` (the local file is already present in this workspace).
-3. Apply `supabase-schema.sql` in **Supabase Dashboard → SQL Editor**. It creates/upgrades this app's tables, indexes, RLS policies, private `letter-media` bucket, profile signup trigger, rate-limited letter submission and server-clock unlock functions. Run it as a project administrator.
-4. In `.env.local`, set the project URL and publishable key described below. Set the server secret key to enable secure private media uploads. Restart Next.js after changing environment variables.
-5. In **Supabase → Authentication → URL Configuration**, set the local Site URL to `http://localhost:3000` and add the local app URL to allowed redirects.
-6. Run:
+2. Install the [Supabase CLI](https://supabase.com/docs/guides/local-development/cli/getting-started) and Docker Desktop for local database testing.
+3. Copy `.env.example` to `.env.local` (the local file is already present in this workspace).
+4. Start the local Supabase stack and test the migration history with `npm run db:test`. This resets only the local development database.
+5. In `.env.local`, set the project URL and publishable key described below. Set the server secret key to enable secure private media uploads. Restart Next.js after changing environment variables.
+6. In **Supabase → Authentication → URL Configuration**, set the local Site URL to `http://localhost:3000` and add the local app URL to allowed redirects.
+7. Run:
 
    ```powershell
    npm install
@@ -28,7 +29,7 @@ Apply the updated `supabase-schema.sql` in the Supabase SQL Editor before deploy
 
 Open `http://localhost:3000`.
 
-`npm run build` and `npm run lint` validate the application. Supabase-backed tests require a configured project and credentials.
+`npm run build` and `npm run lint` validate the application. See the [database migration guide](docs/database-migrations.md) for migration commands and the protected production workflow.
 
 ## Environment variables
 
@@ -61,11 +62,12 @@ Do not share `.env.local` or paste secret values into source files, browser code
 
 ## Deployment
 
-1. Create/configure a Supabase project and run `supabase-schema.sql`.
+1. Create/configure a Supabase project. Manage its schema with reviewed migrations in `supabase/migrations/`; see the [database migration guide](docs/database-migrations.md) for adopting an existing project's migration history.
 2. In Vercel → Project Settings → Environment Variables, set `NEXT_PUBLIC_APP_URL=https://new-year-wishes-ten.vercel.app` for **Production**, then redeploy. `.env.production.example` records the exact production value. The code has a production-domain fallback and a localhost-only development fallback.
 3. Add the remaining environment variables to Vercel's **server and build environment**. Only the `NEXT_PUBLIC_*` variables are intentionally public.
-3. Set the Supabase Auth Site URL and allowed redirects to the production app URL.
-4. Deploy with the provider's Next.js preset (for example, Vercel). Use `npm run build` as the production build check.
-5. Test signup/confirmation, sign-in/out, guest letter send, authenticated media upload, recipient visibility, scheduled unlocks and cross-account denial using separate test accounts before inviting real users.
+4. Set the Supabase Auth Site URL and allowed redirects to the production app URL.
+5. Deploy with the provider's Next.js preset (for example, Vercel). Use `npm run build` as the production build check.
+6. Review migration changes in a pull request. After merge, manually dispatch **Supabase migrations** from `main`; the workflow re-tests locally and waits for approval in the protected `supabase-production` GitHub Environment before applying pending migrations.
+7. Test signup/confirmation, sign-in/out, guest letter send, authenticated media upload, recipient visibility, scheduled unlocks and cross-account denial using separate test accounts before inviting real users.
 
-This repository does not contain deployment credentials. Registration, database writes, RLS behavior and uploads cannot be live-verified until the project URL/keys are supplied and the SQL is applied to the intended Supabase project.
+This repository does not contain deployment credentials. Registration, database writes, RLS behavior and uploads cannot be live-verified until the project URL/keys are supplied and migrations are applied to the intended Supabase project.

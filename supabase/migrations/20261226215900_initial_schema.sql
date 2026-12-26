@@ -1,4 +1,4 @@
-create extension if not exists "pgcrypto";
+create extension if not exists "pgcrypto" with schema extensions;
 
 create table if not exists public.profiles (
   id uuid primary key references auth.users(id) on delete cascade,
@@ -577,7 +577,7 @@ as $$
 declare
   recipient public.profiles%rowtype;
   new_letter_id uuid;
-  request_count integer;
+  v_request_count integer;
   rate_identity text;
   request_headers jsonb;
 begin
@@ -625,7 +625,7 @@ begin
     split_part(coalesce(request_headers ->> 'x-forwarded-for', request_headers ->> 'cf-connecting-ip', 'unknown-client'), ',', 1)
   );
   insert into public.rate_limit_buckets (key, window_started_at, request_count)
-  values (encode(digest(rate_identity, 'sha256'), 'hex'), now(), 1)
+  values (encode(extensions.digest(rate_identity, 'sha256'), 'hex'), now(), 1)
   on conflict (key) do update
     set request_count = case
       when public.rate_limit_buckets.window_started_at < now() - interval '5 minutes' then 1
@@ -635,8 +635,8 @@ begin
       when public.rate_limit_buckets.window_started_at < now() - interval '5 minutes' then now()
       else public.rate_limit_buckets.window_started_at
     end
-  returning request_count into request_count;
-  if request_count > 8 then raise exception 'Letter submission rate limit exceeded.'; end if;
+  returning request_count into v_request_count;
+  if v_request_count > 8 then raise exception 'Letter submission rate limit exceeded.'; end if;
   if random() < 0.05 then
     delete from public.rate_limit_buckets where window_started_at < now() - interval '1 day';
   end if;
@@ -655,7 +655,7 @@ begin
     p_unlock_at,
     case when p_unlock_at is null or p_unlock_at <= now() then now() else null end,
     case when auth.uid() is null and p_guest_media_token is not null
-      then encode(digest(p_guest_media_token, 'sha256'), 'hex') else null end,
+      then encode(extensions.digest(p_guest_media_token, 'sha256'), 'hex') else null end,
     case when auth.uid() is null and p_guest_media_token is not null
       then now() + interval '24 hours' else null end
   ) returning id into new_letter_id;
