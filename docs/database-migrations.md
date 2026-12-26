@@ -51,4 +51,4 @@ supabase migration repair --status applied 20261226215900 --remote --yes
 
 `migration repair` changes migration-history metadata only; it does not execute or validate the SQL. Do not mark the baseline applied unless you have verified schema parity. If it does not match, review `supabase db push --dry-run --remote`: deploy the reviewed baseline through the protected workflow only if its changes are understood and approved; for unrelated drift, add a migration that reconciles it and test/review that migration first. Never use `db reset` or mark an unverified schema as applied against production.
 
-The follow-up migration fixes the ambiguous rate-limit counter in databases that already have the baseline. It is safe to apply through the standard reviewed workflow.
+The latest migration redefines `check_media_upload_rate` using an aliased counter column and a distinct local variable, removing the PL/pgSQL name collision. After the protected deployment workflow applies it, retry the media request; no Dashboard SQL is needed.
