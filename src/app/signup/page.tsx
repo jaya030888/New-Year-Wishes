@@ -35,7 +35,14 @@ export default function SignupPage() {
     }
     setLoading(true);
     try{
-      const {data,error} = await supabase.auth.signUp({email,password,options:{data:{display_name:displayName,username}}});
+      const {data,error} = await supabase.auth.signUp({
+        email,
+        password,
+        options:{
+          data:{display_name:displayName,username},
+          emailRedirectTo:new URL("/auth/callback?next=/dashboard",window.location.origin).toString(),
+        },
+      });
       if (error) setError(error.message);
       else if (data.session) router.replace("/dashboard");
       else setNotice("Check your email to confirm your account. Your collection will be ready after confirmation.");

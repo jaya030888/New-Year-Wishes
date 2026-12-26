@@ -10,7 +10,11 @@ function LoginForm() {
   const router=useRouter();
   const searchParams=useSearchParams();
   const [loading,setLoading]=useState(false);
-  const [error,setError]=useState(searchParams.get("setup")==="supabase" ? "Supabase is not configured. Add NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY to .env.local and restart the server." : "");
+  const [error,setError]=useState(searchParams.get("setup")==="supabase"
+    ? "Supabase is not configured. Add NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY to .env.local and restart the server."
+    : searchParams.get("error")==="confirmation"
+      ? "Email confirmation failed or the link has expired. Request a new confirmation email and try again."
+      : "");
   async function submit(e:React.FormEvent<HTMLFormElement>) {
     e.preventDefault(); setError("");
     const form=new FormData(e.currentTarget);
