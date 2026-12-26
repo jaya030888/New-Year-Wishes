@@ -43,10 +43,9 @@ export default function Home() {
           <motion.div initial={{opacity:0,y:18}} animate={{opacity:1,y:0}} transition={{duration:.8}}>
             <div className="eyebrow">Letters from 2026</div>
             <h1 className="serif">Some words deserve to stay.</h1>
-            <p className="hero-copy">Write letters, keep the moments, and send something that will still feel close years from now.</p>
+            <p className="hero-copy">Receive letters, keep the moments, and hold on to words that still feel close years from now.</p>
             <div className="hero-actions">
               <Link href="/signup" className="btn btn-primary" style={{background:"#C5A46D",color:"#17243A"}}>Create Your Collection <ArrowRight size={17}/></Link>
-              <Link href="/jaya" className="btn btn-outline">Send Someone a Letter</Link>
             </div>
           </motion.div>
           <motion.div className="seal-envelope" initial={{opacity:0,scale:.94,x:20}} animate={{opacity:1,scale:1,x:0}} transition={{duration:1,delay:.15}}>
