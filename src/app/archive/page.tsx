@@ -10,13 +10,22 @@ const categories=[["Letters","letters"],["Photographs","photos"],["Voice notes",
 
 export default function ArchivePage(){
   const [letters,setLetters]=useState<ArchiveLetter[]>([]);
+  const [nextCursor,setNextCursor]=useState<string|null>(null);
+  const [loadingMore,setLoadingMore]=useState(false);
   const [counts,setCounts]=useState<Counts>({letters:0,photos:0,audio:0,video:0,songs:0,postcards:0});
   const [search,setSearch]=useState("");
   const [filter,setFilter]=useState("all");
   const [loading,setLoading]=useState(true);
   const [error,setError]=useState("");
-  useEffect(()=>{let active=true;fetch("/api/archive",{cache:"no-store"}).then(async r=>{const data=await r.json();if(!r.ok)throw new Error(data.error||"Archive could not load.");if(active){setLetters(data.letters);setCounts(data.counts)}}).catch(e=>{if(active)setError(e instanceof Error?e.message:"Archive could not load.")}).finally(()=>{if(active)setLoading(false)});return()=>{active=false}},[]);
+  useEffect(()=>{let active=true;fetch("/api/archive",{cache:"no-store"}).then(async r=>{const data=await r.json();if(!r.ok)throw new Error(data.error||"Archive could not load.");if(active){setLetters(data.letters);setCounts(data.counts);setNextCursor(data.nextCursor)}}).catch(e=>{if(active)setError(e instanceof Error?e.message:"Archive could not load.")}).finally(()=>{if(active)setLoading(false)});return()=>{active=false}},[]);
   const filtered=useMemo(()=>letters.filter(item=>(!search||`${item.title||""} ${item.body} ${item.sender_name||""}`.toLowerCase().includes(search.toLowerCase()))&&(filter==="all"||filter==="letters")), [letters,search,filter]);
+  async function loadMore(){
+    if(!nextCursor)return;
+    setLoadingMore(true);
+    try{const response=await fetch(`/api/archive?before=${encodeURIComponent(nextCursor)}`,{cache:"no-store"});const data=await response.json();if(!response.ok)throw new Error(data.error||"Older letters could not load.");setLetters(current=>[...current,...data.letters]);setNextCursor(data.nextCursor)}
+    catch(e){setError(e instanceof Error?e.message:"Older letters could not load.")}
+    finally{setLoadingMore(false);}
+  }
   return (
     <main style={{minHeight:"100vh",background:"#F3EFE6"}}>
       <nav style={{height:72,background:"var(--navy)",color:"white",display:"flex",alignItems:"center",padding:"0 28px"}}><Link className="serif" href="/dashboard">← Back to collection</Link></nav>
@@ -29,7 +38,7 @@ export default function ArchivePage(){
         </div>
         <h2 className="serif" style={{fontSize:"1.7rem",marginTop:40}}>Recent letters</h2>
         {loading?<p>Loading your archive…</p>:filtered.length===0?<p style={{color:"#777269"}}>No saved items match this filter.</p>:<div style={{display:"grid",gap:10}}>{filtered.map(letter=><Link key={letter.id} href={letter.status==="scheduled"?"/future-letters":`/letter/${letter.id}`} style={{padding:18,background:"white",border:"1px solid rgba(23,36,58,.08)"}}><div className="eyebrow">{letter.status==="scheduled"?"Sealed for later":new Date(letter.created_at).toLocaleDateString()}</div><h3 className="serif" style={{fontSize:"1.2rem",margin:"8px 0"}}>{letter.title||"A letter"}</h3><p style={{color:"#777269",fontSize:".85rem"}}>{letter.body.slice(0,150)}{letter.body.length>150?"…":""}</p></Link>)}</div>}
-        {letters.length===50&&<p style={{marginTop:16,color:"#777269",fontSize:".8rem"}}>Showing the latest 50 letters. Use the dashboard to browse older pages.</p>}
+        {nextCursor&&<div style={{textAlign:"center",marginTop:20}}><button className="btn btn-outline" disabled={loadingMore} onClick={loadMore}>{loadingMore?"Loading…":"Load older letters"}</button></div>}
       </div>
     </main>
   );

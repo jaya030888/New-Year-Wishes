@@ -43,6 +43,8 @@ export async function POST(
     const { supabaseUrl, supabaseSecretKey, supabaseServiceRoleKey } = getServerEnv();
     const serverKey = supabaseSecretKey ?? supabaseServiceRoleKey;
     if (!supabaseUrl || !serverKey) return NextResponse.json({ error: "Private media upload requires SUPABASE_SECRET_KEY in server environment. Add it to .env.local; it is never sent to the browser." }, { status: 503 });
+    const { error: rateError } = await supabase.rpc("check_media_upload_rate");
+    if (rateError) return NextResponse.json({ error: rateError.message }, { status: 429 });
     const extension = filename.split(".").pop()?.toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 8) || "bin";
     const path = `${id}/${crypto.randomUUID()}.${extension}`;
     const admin = createClient(supabaseUrl, serverKey, { auth: { autoRefreshToken: false, persistSession: false } });
@@ -81,10 +83,32 @@ export async function PUT(
     const serverKey = supabaseSecretKey ?? supabaseServiceRoleKey;
     if (!supabaseUrl || !serverKey) return NextResponse.json({ error: "Private media verification requires SUPABASE_SECRET_KEY on the server." }, { status: 503 });
     const admin = createClient(supabaseUrl, serverKey, { auth: { autoRefreshToken: false, persistSession: false } });
-    const { data: file, error: downloadError } = await admin.storage.from("letter-media").download(path);
-    if (downloadError) throw downloadError;
-    if (file.size > 50 * 1024 * 1024) return NextResponse.json({ error: "Uploaded media exceeds the 50 MB limit." }, { status: 413 });
-    const signature = new Uint8Array(await file.slice(0, 32).arrayBuffer());
+    const filename = path.split("/")[1];
+    const { data: objects, error: listError } = await admin.storage.from("letter-media").list(id,{search:filename,limit:1});
+    if (listError) throw listError;
+    const stored = objects?.find((object) => object.name === filename);
+    if (!stored) return NextResponse.json({ error: "Uploaded object was not found." }, { status: 404 });
+    const storedSize = Number(stored.metadata?.size ?? 0);
+    if (!storedSize || storedSize > 50 * 1024 * 1024) {
+      await admin.storage.from("letter-media").remove([path]);
+      return NextResponse.json({ error: "Uploaded media must be at most 50 MB." }, { status: 413 });
+    }
+    const { data: signedFile, error: signError } = await admin.storage.from("letter-media").createSignedUrl(path,60);
+    if (signError) throw signError;
+    const rangedResponse=await fetch(signedFile.signedUrl,{headers:{Range:"bytes=0-31"},cache:"no-store"});
+    if(!rangedResponse.ok||!rangedResponse.body)throw new Error("The uploaded file could not be inspected.");
+    const reader=rangedResponse.body.getReader();
+    const sample=new Uint8Array(32);
+    let offset=0;
+    try{
+      while(offset<sample.length){
+        const part=await reader.read();
+        if(part.done)break;
+        const length=Math.min(part.value.length,sample.length-offset);
+        sample.set(part.value.subarray(0,length),offset);offset+=length;
+      }
+    }finally{await reader.cancel();}
+    const signature=sample.subarray(0,offset);
     if (!matchesMediaSignature(signature, mimeType)) {
       await admin.storage.from("letter-media").remove([path]);
       return NextResponse.json({ error: "The uploaded content does not match its declared file type." }, { status: 415 });

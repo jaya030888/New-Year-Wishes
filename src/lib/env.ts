@@ -8,13 +8,17 @@ export function getPublicEnv() {
   const publishableKey =
     optionalString("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY") ??
     optionalString("NEXT_PUBLIC_SUPABASE_ANON_KEY");
+  const appUrl = optionalString("NEXT_PUBLIC_APP_URL") ?? "http://localhost:3000";
 
   if (url && !URL.canParse(url)) {
     throw new Error("NEXT_PUBLIC_SUPABASE_URL must be a valid URL.");
   }
+  if (!URL.canParse(appUrl)) {
+    throw new Error("NEXT_PUBLIC_APP_URL must be a valid URL.");
+  }
 
   return {
-    appUrl: optionalString("NEXT_PUBLIC_APP_URL") ?? "http://localhost:3000",
+    appUrl,
     supabaseUrl: url,
     supabasePublishableKey: publishableKey,
     supabaseConfigured: Boolean(url && publishableKey),
@@ -26,16 +30,25 @@ export function getServerEnv() {
     throw new Error("Server environment values cannot be read in browser code.");
   }
 
+  const databaseUrl = optionalString("DATABASE_URL");
+  if (databaseUrl && !/^postgres(ql)?:\/\//i.test(databaseUrl)) {
+    throw new Error("DATABASE_URL must be a PostgreSQL connection URI.");
+  }
+  const cronSecret = optionalString("CRON_SECRET");
+  if (cronSecret && cronSecret.length < 32) {
+    throw new Error("CRON_SECRET must contain at least 32 characters.");
+  }
+
   return {
     ...getPublicEnv(),
     supabaseSecretKey: optionalString("SUPABASE_SECRET_KEY"),
     supabaseServiceRoleKey: optionalString("SUPABASE_SERVICE_ROLE_KEY"),
-    databaseUrl: optionalString("DATABASE_URL"),
+    databaseUrl,
     emailProvider: optionalString("EMAIL_PROVIDER"),
     emailApiKey: optionalString("EMAIL_API_KEY"),
     emailFrom: optionalString("EMAIL_FROM"),
     aiApiKey: optionalString("AI_API_KEY"),
-    cronSecret: optionalString("CRON_SECRET"),
+    cronSecret,
   };
 }
 

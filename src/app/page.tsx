@@ -13,7 +13,7 @@ function Header() {
         <Link href="/" className="serif" style={{fontSize:"1.1rem", letterSpacing:"-.02em"}}>
           Letters <span style={{color:"var(--gold)"}}>from 2026</span>
         </Link>
-        <div className="desktop-nav" style={{display:"flex", alignItems:"center", gap:28}}>
+        <div className="desktop-nav">
           <Link className="nav-link" href="/memory-book">Memory Book</Link>
           <Link className="nav-link" href="/timeline">Timeline</Link>
           <Link className="nav-link" href="/archive">Archive</Link>

@@ -662,6 +662,37 @@ $$;
 revoke all on function public.get_open_when_state(uuid) from public;
 grant execute on function public.get_open_when_state(uuid) to authenticated;
 
+create or replace function public.check_media_upload_rate()
+returns boolean
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  request_count integer;
+  rate_key text;
+begin
+  if auth.uid() is null then raise exception 'Authentication is required for media uploads.'; end if;
+  rate_key := 'media:' || auth.uid()::text;
+  insert into public.rate_limit_buckets (key, window_started_at, request_count)
+  values (rate_key, now(), 1)
+  on conflict (key) do update
+    set request_count = case
+      when public.rate_limit_buckets.window_started_at < now() - interval '1 hour' then 1
+      else public.rate_limit_buckets.request_count + 1
+    end,
+    window_started_at = case
+      when public.rate_limit_buckets.window_started_at < now() - interval '1 hour' then now()
+      else public.rate_limit_buckets.window_started_at
+    end
+  returning request_count into request_count;
+  if request_count > 12 then raise exception 'Media upload rate limit exceeded.'; end if;
+  return true;
+end;
+$$;
+revoke all on function public.check_media_upload_rate() from public;
+grant execute on function public.check_media_upload_rate() to authenticated;
+
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values ('letter-media', 'letter-media', false, 52428800,
   array['image/jpeg','image/png','image/webp','image/avif','audio/webm','audio/ogg','audio/mpeg','audio/mp4','audio/wav','video/webm','video/mp4'])
@@ -689,3 +720,9 @@ create policy letter_media_storage_delete on storage.objects for delete to authe
     select 1 from public.letters l where l.id::text = (storage.foldername(name))[1]
       and l.sender_id = auth.uid()
   ));
+
+grant usage on schema public to anon, authenticated;
+grant select, insert, update, delete on all tables in schema public to authenticated;
+grant select on public.profiles, public.letter_templates, public.page_settings to anon;
+revoke all on public.rate_limit_buckets from anon, authenticated;
+revoke insert on public.letters from anon, authenticated;

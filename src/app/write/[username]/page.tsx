@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { ArrowLeft, Check, ImagePlus, Mic, Music2, Send, Video } from "lucide-react";
 import { createSupabaseBrowserClient } from "@/lib/supabase";
 
@@ -43,6 +43,12 @@ function WriteContent(){
   const [uploaded,setUploaded]=useState<string[]>([]);
   const [songSaved,setSongSaved]=useState(false);
   const [hydrated,setHydrated]=useState(false);
+  const [recordingKind,setRecordingKind]=useState<"audio"|"video"|null>(null);
+  const recorderRef=useRef<MediaRecorder|null>(null);
+  const streamRef=useRef<MediaStream|null>(null);
+  const recordingTimer=useRef<number|null>(null);
+
+  useEffect(()=>()=>{if(recordingTimer.current)window.clearTimeout(recordingTimer.current);streamRef.current?.getTracks().forEach(track=>track.stop())},[]);
 
   useEffect(()=>{
     const key=`letters-2026-draft-${username}`;
@@ -94,6 +100,39 @@ function WriteContent(){
       additions.push({file,kind});
     }
     setAttachments(current=>[...current,...additions]);
+  }
+
+  async function startRecording(kind:"audio"|"video"){
+    setError("");
+    if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){setError("Recording is not available in this browser. Choose an existing audio or video file instead.");return;}
+    try{
+      const stream=await navigator.mediaDevices.getUserMedia({audio:true,video:kind==="video"});
+      streamRef.current=stream;
+      const preferred=kind==="video"?"video/webm;codecs=vp8,opus":"audio/webm;codecs=opus";
+      const options=MediaRecorder.isTypeSupported(preferred)?{mimeType:preferred}:undefined;
+      const recorder=new MediaRecorder(stream,options);
+      const chunks:BlobPart[]=[];
+      recorder.ondataavailable=event=>{if(event.data.size)chunks.push(event.data)};
+      recorder.onerror=()=>{setError("The recording was interrupted. You can try again or upload an existing file.");};
+      recorder.onstop=()=>{
+        if(recordingTimer.current)window.clearTimeout(recordingTimer.current);
+        stream.getTracks().forEach(track=>track.stop());
+        streamRef.current=null;recorderRef.current=null;setRecordingKind(null);
+        const type=recorder.mimeType|| (kind==="video"?"video/webm":"audio/webm");
+        const file=new File(chunks,`recording-${Date.now()}.${kind==="video"?"webm":"webm"}`,{type});
+        const transfer=new DataTransfer();transfer.items.add(file);
+        void selectFiles(transfer.files,kind);
+      };
+      recorderRef.current=recorder;setRecordingKind(kind);recorder.start();
+      recordingTimer.current=window.setTimeout(()=>{if(recorder.state==="recording")recorder.stop()},60000);
+    }catch{
+      streamRef.current?.getTracks().forEach(track=>track.stop());streamRef.current=null;recorderRef.current=null;setRecordingKind(null);
+      setError("Camera or microphone permission was denied or unavailable. Allow access in your browser settings, or choose an existing media file instead.");
+    }
+  }
+
+  function stopRecording(){
+    if(recorderRef.current?.state==="recording")recorderRef.current.stop();
   }
 
   async function uploadAttachments(targetId:string){
@@ -204,6 +243,11 @@ function WriteContent(){
             <label className="template-chip" style={{minHeight:62,display:"flex",alignItems:"center",gap:8,cursor:"pointer"}}><Video size={17}/>Video<input type="file" accept="video/mp4,video/webm" hidden onChange={e=>void selectFiles(e.target.files,"video")}/></label>
             <span style={{fontSize:".76rem",color:"#777269",alignSelf:"center"}}>{attachments.length?`${attachments.length} attachment(s) selected`:"up to 3 photos, 60-sec media"}</span>
           </div>
+          <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8,marginTop:8}}>
+            <button type="button" className="template-chip" disabled={recordingKind!==null&&recordingKind!=="audio"} onClick={()=>recordingKind==="audio"?stopRecording():void startRecording("audio")} style={{minHeight:52}}>{recordingKind==="audio"?"Stop voice recording":"Record voice"}</button>
+            <button type="button" className="template-chip" disabled={recordingKind!==null&&recordingKind!=="video"} onClick={()=>recordingKind==="video"?stopRecording():void startRecording("video")} style={{minHeight:52}}>{recordingKind==="video"?"Stop video recording":"Record video"}</button>
+          </div>
+          {recordingKind&&<p role="status" style={{fontSize:".78rem",color:"#702D3A"}}>Recording {recordingKind} · maximum 60 seconds. Use Stop when finished.</p>}
           {attachments.map((item,index)=><div key={`${item.file.name}-${item.file.size}`} style={{display:"flex",justifyContent:"space-between",gap:8,alignItems:"center",fontSize:".75rem",marginTop:8}}><span>{item.file.name} · {Math.ceil(item.file.size/1024)} KB</span><button type="button" aria-label={`Remove ${item.file.name}`} onClick={()=>setAttachments(current=>current.filter((_,i)=>i!==index))} style={{border:0,background:"none",minWidth:44,minHeight:44}}>×</button></div>)}
           <div className="field" style={{marginTop:18}}><label htmlFor="song">Spotify or YouTube link</label><div style={{display:"flex",gap:8,alignItems:"center"}}><Music2 size={17}/><input id="song" value={songUrl} onChange={e=>setSongUrl(e.target.value)} placeholder="https://open.spotify.com/…"/></div><input aria-label="Why this song matters" value={songNote} onChange={e=>setSongNote(e.target.value)} placeholder="Why this song matters" style={{marginTop:8}}/></div>
           {!letterId&&<button type="button" className="btn btn-outline" onClick={preview} style={{width:"100%",marginTop:8}}>Preview letter</button>}

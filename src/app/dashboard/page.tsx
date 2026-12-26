@@ -48,7 +48,8 @@ export default function DashboardPage(){
         const lettersJson=await lettersResponse.json();
         const profileJson=await profileResponse.json();
         if(!lettersResponse.ok) throw new Error(lettersJson.error||"Unable to load letters.");
-        if(profileResponse.ok&&alive) setProfile(profileJson.profile);
+        if(!profileResponse.ok) throw new Error(profileJson.error||"Unable to load profile.");
+        if(alive) setProfile(profileJson.profile);
         if(alive){setLetters(lettersJson.letters);setCounts(lettersJson.counts);setNextCursor(lettersJson.nextCursor);}
       }catch(e){if(alive)setError(e instanceof Error?e.message:"Unable to load your collection.");}
       finally{if(alive)setLoading(false);}

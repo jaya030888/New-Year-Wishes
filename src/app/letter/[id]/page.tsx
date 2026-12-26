@@ -7,7 +7,7 @@ import { Suspense, useEffect, useState } from "react";
 import { ArrowLeft, Heart, LoaderCircle, Send } from "lucide-react";
 
 type MediaItem={id:string;kind:string;caption:string|null;signedUrl:string|null};
-type Letter={id:string;title:string|null;body:string;ps:string|null;signature:string|null;sender_name:string|null;is_anonymous?:boolean;created_at:string;stationery:Record<string,string>;letter_media?:MediaItem[];letter_photos?:{id:string;storage_path:string;caption:string|null;story:string|null;position:number}[];letter_songs?:{id:string;platform:string;url:string;note:string|null}[]};
+type Letter={id:string;title:string|null;body:string;ps:string|null;signature:string|null;sender_id:string|null;sender_name:string|null;is_anonymous?:boolean;created_at:string;stationery:Record<string,string>;letter_media?:MediaItem[];letter_photos?:{id:string;storage_path:string;caption:string|null;story:string|null;position:number}[];letter_songs?:{id:string;platform:string;url:string;note:string|null}[]};
 type Reply={id:string;body:string;created_at:string;author_id:string};
 type LockState={locked:boolean;prompt:string|null;unlockAt:string|null};
 
@@ -19,6 +19,11 @@ function LetterContent(){
   const [replies,setReplies]=useState<Reply[]>([]);
   const [reply,setReply]=useState("");
   const [reaction,setReaction]=useState(false);
+  const [canEdit,setCanEdit]=useState(false);
+  const [editing,setEditing]=useState(false);
+  const [editTitle,setEditTitle]=useState("");
+  const [editBody,setEditBody]=useState("");
+  const [editPs,setEditPs]=useState("");
   const [loading,setLoading]=useState(true);
   const [error,setError]=useState("");
   const [actionMessage,setActionMessage]=useState("");
@@ -32,20 +37,26 @@ function LetterContent(){
           const raw=localStorage.getItem("letters-2026-preview");
           if(raw&&active){
             const preview=JSON.parse(raw) as Partial<Letter>;
-            setLetter({id:"preview",title:preview.title||null,body:preview.body||"",ps:preview.ps||null,signature:preview.signature||null,sender_name:"Preview",created_at:new Date().toISOString(),stationery:preview.stationery||{}});
+            setLetter({id:"preview",title:preview.title||null,body:preview.body||"",ps:preview.ps||null,signature:preview.signature||null,sender_id:null,sender_name:"Preview",created_at:new Date().toISOString(),stationery:preview.stationery||{}});
           }else if(active)setError("There is no local letter preview to open yet.");
         }catch{if(active)setError("The local preview could not be read.");}
         finally{if(active)setLoading(false);}
         return;
       }
       try{
-        const response=await fetch(`/api/letters/${encodeURIComponent(id)}`,{cache:"no-store"});
+        const [response,profileResponse]=await Promise.all([
+          fetch(`/api/letters/${encodeURIComponent(id)}`,{cache:"no-store"}),
+          fetch("/api/profile",{cache:"no-store"}),
+        ]);
         const result=await response.json();
         if(response.status===423&&active){setLock({locked:true,prompt:result.prompt||null,unlockAt:result.unlockAt||null});return;}
         if(!response.ok)throw new Error(result.error||"Letter not found or not yet unlocked.");
         if(active){
           setLock(null);
           setLetter(result.letter);
+          const profile=profileResponse.ok?await profileResponse.json():null;
+          setCanEdit(Boolean(profile?.profile?.id&&profile.profile.id===result.letter.sender_id));
+          setEditTitle(result.letter.title||"");setEditBody(result.letter.body);setEditPs(result.letter.ps||"");
           const mediaResponse=await fetch(`/api/letters/${encodeURIComponent(id)}/media`,{cache:"no-store"});
           const mediaResult=await mediaResponse.json();
           if(mediaResponse.ok)setMedia(mediaResult.media);
@@ -83,6 +94,18 @@ function LetterContent(){
     finally{setBusy(false);}
   }
 
+  async function saveEdit(e:React.FormEvent<HTMLFormElement>){
+    e.preventDefault();setBusy(true);setActionMessage("");
+    try{
+      const response=await fetch(`/api/letters/${encodeURIComponent(id)}`,{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({title:editTitle,body:editBody,ps:editPs})});
+      const result=await response.json();
+      if(!response.ok)throw new Error(result.error||"Letter edits could not be saved.");
+      setLetter(current=>current?{...current,title:editTitle||null,body:editBody,ps:editPs||null}:current);
+      setEditing(false);setActionMessage("Your edits were saved.");
+    }catch(e){setActionMessage(e instanceof Error?e.message:"Letter edits could not be saved.");}
+    finally{setBusy(false);}
+  }
+
   async function openWhen(){
     setBusy(true);setActionMessage("");
     try{
@@ -117,6 +140,13 @@ function LetterContent(){
         <div className="eyebrow" style={{color:"#702D3A"}}>{letter.title||"A letter from 2026"}</div>
         <h1 className="serif" style={{fontSize:"clamp(2.2rem,6vw,4rem)",fontWeight:500,margin:"12px 0 12px"}}>Dear you,</h1>
         <p style={{fontSize:".8rem",color:"#928b7e",marginBottom:28}}>From {letter.sender_name||"someone who cares"} · {new Date(letter.created_at).toLocaleDateString()}</p>
+        {canEdit&&<button className="btn btn-outline" onClick={()=>setEditing(!editing)} style={{marginBottom:20}}>{editing?"Cancel edit":"Edit letter"}</button>}
+        {editing&&<form onSubmit={saveEdit} style={{margin:"0 0 28px",padding:18,background:"#F3EFE6"}}>
+          <div className="field"><label htmlFor="edit-title">Title</label><input id="edit-title" value={editTitle} onChange={e=>setEditTitle(e.target.value)} maxLength={200}/></div>
+          <div className="field"><label htmlFor="edit-body">Letter</label><textarea id="edit-body" value={editBody} onChange={e=>setEditBody(e.target.value)} required maxLength={30000} style={{minHeight:180}}/></div>
+          <div className="field"><label htmlFor="edit-ps">P.S.</label><textarea id="edit-ps" value={editPs} onChange={e=>setEditPs(e.target.value)} maxLength={3000}/></div>
+          <button className="btn btn-primary" disabled={busy}>Save changes</button>
+        </form>}
         <div className="serif" style={{fontSize:"clamp(1.05rem,2vw,1.25rem)",lineHeight:2,whiteSpace:"pre-wrap"}}>{letter.body}</div>
         {letter.ps&&<p className="serif" style={{fontSize:"1.1rem",lineHeight:1.8,marginTop:28,fontStyle:"italic"}}>P.S. {letter.ps}</p>}
         {media.length>0&&<section aria-label="Letter keepsakes" style={{display:"grid",gap:14,marginTop:36}}>
